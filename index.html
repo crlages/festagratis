@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FestaGratis</title>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    :root {
+      --bg: #000;
+      --card: #0e0e0e;
+      --line: #262626;
+      --text: #f5f5f5;
+      --muted: #b3b3b3;
+      --accent: #14b8a6;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #000;
+      color: var(--text);
+      font-family: Inter, Segoe UI, Arial, sans-serif;
+      padding: 16px;
+    }
+    h1,h2,h3 { margin: 0 0 10px; }
+    .muted { color: var(--muted); }
+    .hidden { display: none !important; }
+
+    .app {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    .top {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      text-align: center;
+    }
+
+    button {
+      background: #111;
+      color: #fff;
+      border: 1px solid #333;
+      border-radius: 10px;
+      padding: 9px 12px;
+      cursor: pointer;
+    }
+    button.primary { border-color: var(--accent); color: #ccfbf1; }
+    .top-right { position:absolute; right:0; top:50%; transform:translateY(-50%); display:flex; align-items:center; gap:10px; }
+    .login-link { color:#ccfbf1; text-decoration:none; border:1px solid #2f5f59; padding:8px 12px; border-radius:10px; }
+    .login-link:hover { border-color: var(--accent); }
+
+    .card {
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      padding: 14px 0;
+      margin-bottom: 12px;
+    }
+
+    .map-wrap {
+      border: 0;
+      border-radius: 0;
+      padding: 8px 0;
+      background: transparent;
+      min-height: 360px;
+    }
+    #brMap {
+      width: 100%;
+      min-height: 340px;
+      display: grid;
+      place-items: center;
+    }
+
+    .city-btn { margin: 4px; }
+
+    .party {
+      display: grid;
+      grid-template-columns: 90px 1fr auto;
+      gap: 10px;
+      padding: 10px;
+      border: 1px solid #2c2c2c;
+      border-radius: 10px;
+      margin: 8px auto 0;
+      align-items: center;
+      max-width: 900px;
+      text-align: left;
+    }
+    .market-item {
+      display: grid;
+      grid-template-columns: 90px 1fr;
+      gap: 10px;
+      border: 1px solid #2c2c2c;
+      border-radius: 10px;
+      padding: 10px;
+      margin: 8px auto 0;
+      max-width: 900px;
+      text-align: left;
+      align-items: center;
+    }
+    .market-poster {
+      width: 90px;
+      height: 90px;
+      border-radius: 8px;
+      object-fit: cover;
+      background: #111;
+      border: 1px solid #333;
+    }
+    .market-item a { color: #8af5e8; }
+    .poster {
+      width: 90px;
+      height: 90px;
+      border-radius: 8px;
+      object-fit: cover;
+      background: #1d1d1d;
+      border: 1px solid #333;
+    }
+    input, textarea {
+      width: 100%;
+      background: #090909;
+      border: 1px solid #2f2f2f;
+      color: #fff;
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 8px;
+    }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    .uf-fallback {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(70px, 1fr));
+      gap: 8px;
+      width: 100%;
+      margin-top: 10px;
+    }
+    .auth-panel { max-width: 420px; margin: 0 auto; }
+    #viewStates, #viewCities, #viewParties, #viewCreate { text-align: center; }
+
+    @media (max-width: 780px) {
+      .top-right { position: static; transform: none; width: 100%; justify-content: center; }
+      .party { grid-template-columns: 1fr; }
+      .poster { width: 100%; height: 180px; }
+      .row { grid-template-columns: 1fr; }
+      .uf-fallback { grid-template-columns: repeat(3, minmax(70px, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+  <div class="top">
+    <div>
+      <h1>FestaGratis</h1>
+      <div class="muted">Sorteio de cortesias</div>
+    </div>
+    <div class="top-right">
+      <a href="#" id="loginLink" class="login-link">Login</a>
+      <button id="backBtn" class="hidden">Voltar</button>
+    </div>
+  </div>
+
+  <section id="authPanel" class="card auth-panel hidden">
+    <h3>Entrar</h3>
+    <div id="googleBtnWrap"></div>
+    <div id="authStatus" class="muted" style="margin-top:8px;"></div>
+  </section>
+
+  <section id="viewStates" class="card">
+    <div class="map-wrap">
+      <div id="brMap"></div>
+      <div id="mapStatus" class="muted"></div>
+      <div id="fallbackStates" class="uf-fallback hidden"></div>
+    </div>
+  </section>
+
+  <section id="viewCities" class="card hidden">
+    <h2 id="citiesTitle">Cidades</h2>
+    <div id="citiesList"></div>
+  </section>
+
+  <section id="viewParties" class="card hidden">
+    <div class="top" style="margin-bottom:8px;">
+      <h2 id="partiesTitle">Festas</h2>
+      <button class="primary" id="openCreate">+ Criar festa</button>
+    </div>
+    <div class="muted">A cidade agora tem duas listas: (1) festas cadastradas por usuários com sorteio de cortesia e (2) festas encontradas em plataformas de ingressos.</div>
+
+    <div class="row" style="margin-top:12px; align-items:start;">
+      <div>
+        <h3 style="margin-bottom:6px;">🎁 Com cortesias (usuários)</h3>
+        <div id="partiesList"></div>
+      </div>
+      <div>
+        <h3 style="margin-bottom:6px;">🎟️ Em plataformas de ingresso</h3>
+        <div id="marketList"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="viewCreate" class="card hidden">
+    <h3>Cadastro de festa</h3>
+    <div class="row">
+      <input id="fName" placeholder="Nome da festa" />
+      <input id="fLocal" placeholder="Local" />
+    </div>
+    <div class="row">
+      <input id="fDate" type="date" />
+      <input id="fTime" type="time" />
+    </div>
+    <div class="row">
+      <input id="fQty" type="number" min="1" placeholder="Quantidade de cortesias" />
+      <input id="fCity" placeholder="Cidade" />
+    </div>
+    <input id="fPoster" type="file" accept="image/*" />
+    <textarea id="fDesc" rows="3" placeholder="Descrição opcional"></textarea>
+    <button class="primary" id="saveParty">Salvar festa</button>
+    <div id="createStatus" class="muted" style="margin-top:8px;"></div>
+  </section>
+
+<script>
+const STATES = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
+const CAPITAL_BY_UF = {
+  AC:'Rio Branco', AL:'Maceió', AP:'Macapá', AM:'Manaus', BA:'Salvador', CE:'Fortaleza', DF:'Brasília',
+  ES:'Vitória', GO:'Goiânia', MA:'São Luís', MT:'Cuiabá', MS:'Campo Grande', MG:'Belo Horizonte',
+  PA:'Belém', PB:'João Pessoa', PR:'Curitiba', PE:'Recife', PI:'Teresina', RJ:'Rio de Janeiro',
+  RN:'Natal', RS:'Porto Alegre', RO:'Porto Velho', RR:'Boa Vista', SC:'Florianópolis', SP:'São Paulo',
+  SE:'Aracaju', TO:'Palmas'
+};
+const NAME_TO_UF = {
+  'Acre':'AC','Alagoas':'AL','Amapá':'AP','Amazonas':'AM','Bahia':'BA','Ceará':'CE','Distrito Federal':'DF','Espírito Santo':'ES','Goiás':'GO','Maranhão':'MA','Mato Grosso':'MT','Mato Grosso do Sul':'MS','Minas Gerais':'MG','Pará':'PA','Paraíba':'PB','Paraná':'PR','Pernambuco':'PE','Piauí':'PI','Rio de Janeiro':'RJ','Rio Grande do Norte':'RN','Rio Grande do Sul':'RS','Rondônia':'RO','Roraima':'RR','Santa Catarina':'SC','São Paulo':'SP','Sergipe':'SE','Tocantins':'TO'
+};
+
+let selectedState = null;
+let selectedCity = null;
+const GOOGLE_CLIENT_ID = ''; // coloque seu client id aqui para login Google real
+let currentUser = null;
+const API_HOST = (!location.hostname || ['localhost','127.0.0.1'].includes(location.hostname)) ? '192.168.1.105' : location.hostname;
+const API_PROTO = location.protocol === 'file:' ? 'http:' : location.protocol;
+const API = `${API_PROTO}//${API_HOST}:8001`;
+
+function uid(){
+  if (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function') return globalThis.crypto.randomUUID();
+  return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+}
+
+function seedData(){
+  if (localStorage.getItem('festas_seeded')) return;
+  const demo = [
+    { id: uid(), state:'SP', city:'São Paulo', name:'Noite Eletrônica', local:'Vila Madalena', date:'2026-03-04', time:'23:00', courtesyQty:5, desc:'Line-up DJ convidado', poster:'', applicants:[] },
+    { id: uid(), state:'SP', city:'Campinas', name:'Pagode Sunset', local:'Taquaral', date:'2026-03-01', time:'18:00', courtesyQty:3, desc:'Open roda de samba', poster:'', applicants:[] },
+    { id: uid(), state:'RJ', city:'Rio de Janeiro', name:'Funk da Lapa', local:'Lapa', date:'2026-02-28', time:'22:00', courtesyQty:8, desc:'Edição especial', poster:'', applicants:[] },
+  ];
+  localStorage.setItem('festas_db', JSON.stringify(demo));
+  localStorage.setItem('festas_seeded', '1');
+}
+
+function getDb(){ try { return JSON.parse(localStorage.getItem('festas_db') || '[]'); } catch { return []; } }
+function setDb(arr){ localStorage.setItem('festas_db', JSON.stringify(arr)); }
+function byDateAsc(a,b){ return new Date(`${a.date}T${a.time||'00:00'}`) - new Date(`${b.date}T${b.time||'00:00'}`); }
+
+function show(view){
+  for (const id of ['viewStates','viewCities','viewParties','viewCreate']) {
+    document.getElementById(id).classList.toggle('hidden', id !== view);
+  }
+  document.getElementById('backBtn').classList.toggle('hidden', view === 'viewStates');
+}
+
+function decodeJwt(token) {
+  try {
+    const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(decodeURIComponent(atob(base64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join('')));
+  } catch { return null; }
+}
+
+function updateAuthUI(){
+  const status = document.getElementById('authStatus');
+  const loginLink = document.getElementById('loginLink');
+  if (currentUser?.name) {
+    loginLink.textContent = `Olá, ${currentUser.name.split(' ')[0]}`;
+    status.textContent = `Logado como ${currentUser.email || currentUser.name}`;
+  } else {
+    loginLink.textContent = 'Login';
+    status.textContent = 'Entre com Google para ter identificação de usuário no sorteio.';
+  }
+}
+
+function initGoogleLogin(){
+  const wrap = document.getElementById('googleBtnWrap');
+  const status = document.getElementById('authStatus');
+
+  if (!GOOGLE_CLIENT_ID) {
+    wrap.innerHTML = '<button id="localLoginBtn">Login local (simulação)</button>';
+    status.textContent = 'Para Google real, adicione GOOGLE_CLIENT_ID no código.';
+    document.getElementById('localLoginBtn').onclick = () => {
+      const name = prompt('Seu nome:');
+      if (!name) return;
+      currentUser = { name, email: '' };
+      updateAuthUI();
+      document.getElementById('authPanel').classList.add('hidden');
+    };
+    return;
+  }
+
+  if (!window.google?.accounts?.id) {
+    status.textContent = 'Google Login indisponível no momento.';
+    return;
+  }
+
+  window.google.accounts.id.initialize({
+    client_id: GOOGLE_CLIENT_ID,
+    callback: (response) => {
+      const payload = decodeJwt(response.credential || '');
+      if (!payload) return;
+      currentUser = { name: payload.name || 'Usuário', email: payload.email || '' };
+      updateAuthUI();
+      document.getElementById('authPanel').classList.add('hidden');
+    }
+  });
+  wrap.innerHTML = '';
+  window.google.accounts.id.renderButton(wrap, { theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill' });
+}
+
+function openState(uf){
+  selectedState = uf;
+  selectedCity = null;
+  renderCities();
+  show('viewCities');
+}
+
+function renderFallbackStates(){
+  const fb = document.getElementById('fallbackStates');
+  fb.innerHTML = '';
+  STATES.forEach(uf => {
+    const b = document.createElement('button');
+    b.textContent = uf;
+    b.onclick = ()=>openState(uf);
+    fb.appendChild(b);
+  });
+  fb.classList.remove('hidden');
+}
+
+async function renderBrazilMap(){
+  const mapBox = document.getElementById('brMap');
+  const status = document.getElementById('mapStatus');
+  status.textContent = 'Carregando mapa do Brasil...';
+
+  try {
+    const res = await fetch('https://raw.githubusercontent.com/codeforamerica/click_that_hood/master/public/data/brazil-states.geojson', { cache:'no-store' });
+    if (!res.ok) throw new Error('geojson_unavailable');
+    const geo = await res.json();
+
+    mapBox.innerHTML = '';
+    const width = Math.min(920, mapBox.clientWidth || 920);
+    const height = Math.round(width * 0.9);
+
+    const svg = d3.select(mapBox)
+      .append('svg')
+      .attr('viewBox', `0 0 ${width} ${height}`)
+      .style('width', '100%')
+      .style('max-width', '920px')
+      .style('height', 'auto');
+
+    const projection = d3.geoMercator().fitSize([width, height], geo);
+    const path = d3.geoPath(projection);
+
+    svg.selectAll('path')
+      .data(geo.features)
+      .enter()
+      .append('path')
+      .attr('d', path)
+      .attr('fill', '#121212')
+      .attr('stroke', '#2f2f2f')
+      .attr('stroke-width', 1.2)
+      .style('cursor', 'pointer')
+      .on('mouseenter', function(){ d3.select(this).attr('fill','#12332f').attr('stroke','#1ccab8'); })
+      .on('mouseleave', function(){ d3.select(this).attr('fill','#121212').attr('stroke','#2f2f2f'); })
+      .on('click', (_, d) => {
+        const rawName = d?.properties?.name || d?.properties?.sigla || '';
+        const uf = NAME_TO_UF[rawName] || String(rawName).toUpperCase();
+        if (!STATES.includes(uf)) {
+          alert(`Estado não mapeado: ${rawName}`);
+          return;
+        }
+        openState(uf);
+      });
+
+    svg.selectAll('text')
+      .data(geo.features)
+      .enter()
+      .append('text')
+      .attr('x', d => path.centroid(d)[0])
+      .attr('y', d => path.centroid(d)[1])
+      .attr('text-anchor', 'middle')
+      .attr('font-size', 10)
+      .attr('fill', '#8b8b8b')
+      .attr('pointer-events', 'none')
+      .text(d => NAME_TO_UF[d?.properties?.name] || '');
+
+    status.textContent = 'Clique em um estado no mapa.';
+  } catch {
+    status.textContent = 'Não foi possível carregar o mapa real agora. Usando botões de estado como fallback.';
+    renderFallbackStates();
+  }
+}
+
+function renderCities(){
+  const db = getDb();
+  const citiesSet = new Set(db.filter(x => x.state === selectedState).map(x => x.city));
+  if (CAPITAL_BY_UF[selectedState]) citiesSet.add(CAPITAL_BY_UF[selectedState]);
+  const cities = [...citiesSet].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  const list = document.getElementById('citiesList');
+  document.getElementById('citiesTitle').textContent = `Cidades com festas cadastradas - ${selectedState}`;
+  list.innerHTML = '';
+
+  if (!cities.length) list.innerHTML = '<div class="muted">Nenhuma cidade com festa nesse estado ainda.</div>';
+
+  cities.forEach(c => {
+    const b = document.createElement('button');
+    b.className = 'city-btn';
+    b.textContent = c;
+    b.onclick = () => { selectedCity = c; renderParties(); show('viewParties'); };
+    list.appendChild(b);
+  });
+
+  const add = document.createElement('button');
+  add.className = 'primary city-btn';
+  add.textContent = '+ Cadastrar nova festa neste estado';
+  add.onclick = () => { document.getElementById('fCity').value = ''; show('viewCreate'); };
+  list.appendChild(add);
+}
+
+function slugifyBR(s='') {
+  return String(s)
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .trim()
+    .replace(/\s+/g, '-');
+}
+
+async function fetchTextViaProxy(url){
+  const p = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+  const r = await fetch(p);
+  if (!r.ok) throw new Error('proxy_fetch_failed');
+  return await r.text();
+}
+
+function extractSymplaEventLinks(html='') {
+  const links = new Set();
+  const re = /https:\/\/www\.sympla\.com\.br\/evento\/[a-z0-9-_/]+/gi;
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    links.add(m[0].split('"')[0].split("'")[0]);
+  }
+  return [...links];
+}
+
+async function enrichSymplaEvent(url, city) {
+  try {
+    const html = await fetchTextViaProxy(url);
+    const title = (html.match(/<meta\s+property=["']og:title["']\s+content=["']([^"']+)["']/i) || [])[1]
+      || (html.match(/<title>([^<]+)<\/title>/i) || [])[1]
+      || 'Evento';
+    const image = (html.match(/<meta\s+property=["']og:image["']\s+content=["']([^"']+)["']/i) || [])[1] || '';
+    const desc = (html.match(/<meta\s+property=["']og:description["']\s+content=["']([^"']+)["']/i) || [])[1] || '';
+
+    return {
+      id: btoa(url).slice(0, 18),
+      title: title.replace(/\s*\|\s*Sympla.*$/i, '').trim(),
+      local: city,
+      date: null,
+      time: null,
+      source: 'Sympla',
+      url,
+      poster: image,
+      desc,
+      external: true,
+    };
+  } catch {
+    return {
+      id: btoa(url).slice(0, 18),
+      title: url.split('/evento/')[1]?.split('/')[0]?.replace(/-/g, ' ') || 'Evento Sympla',
+      local: city,
+      date: null,
+      time: null,
+      source: 'Sympla',
+      url,
+      poster: '',
+      desc: '',
+      external: true,
+    };
+  }
+}
+
+async function getMarketEvents(city, uf){
+  // 1) tenta coletar direto da página da capital no Sympla
+  try {
+    const citySlug = slugifyBR(city);
+    const ufSlug = String(uf || '').toLowerCase();
+    const cityUrl = `https://www.sympla.com.br/eventos/${citySlug}-${ufSlug}/show-musica-festa`;
+    const html = await fetchTextViaProxy(cityUrl);
+    const links = extractSymplaEventLinks(html).slice(0, 12);
+
+    if (links.length) {
+      const enriched = await Promise.all(links.map(link => enrichSymplaEvent(link, city)));
+      const dedup = enriched.filter((e, i, arr) => arr.findIndex(x => x.url === e.url) === i);
+      if (dedup.length) return dedup;
+    }
+  } catch {}
+
+  // 2) tenta backend local
+  try {
+    const r = await fetch(`${API}/events/external?city=${encodeURIComponent(city)}&uf=${encodeURIComponent(uf)}&limit=18`);
+    const j = await r.json();
+    if (r.ok && j.ok !== false && Array.isArray(j.events) && j.events.length) return j.events;
+  } catch {}
+
+  // 3) fallback mínimo
+  const q = encodeURIComponent(`${city} festa`);
+  return [{
+    id: `fallback-${city}`,
+    title: `Eventos em ${city}`,
+    local: city,
+    date: null,
+    time: null,
+    source: 'Sympla',
+    url: `https://www.sympla.com.br/eventos?s=${q}`,
+    poster: '',
+    desc: '',
+    external: true,
+  }];
+}
+
+async function renderParties(){
+  const db = getDb().filter(x => x.state === selectedState && x.city === selectedCity).sort(byDateAsc);
+  const list = document.getElementById('partiesList');
+  const marketList = document.getElementById('marketList');
+  document.getElementById('partiesTitle').textContent = `Festas em ${selectedCity}/${selectedState}`;
+  list.innerHTML = '';
+  marketList.innerHTML = '';
+
+  if (!db.length) list.innerHTML = '<div class="muted">Ainda não há festas com cortesias nessa cidade.</div>';
+
+  db.forEach(p => {
+    const left = p.poster ? `<img class="poster" src="${p.poster}" alt="cartaz"/>` : '<div class="poster"></div>';
+    const applicants = p.applicants?.length || 0;
+    const html = document.createElement('div');
+    html.className = 'party';
+    html.innerHTML = `
+      ${left}
+      <div>
+        <strong>${p.name}</strong>
+        <div class="muted">${p.date} ${p.time || ''} • ${p.local}</div>
+        <div class="muted">Cortesias: ${p.courtesyQty} • Concorrentes: ${applicants}</div>
+        <div class="muted">${p.desc || ''}</div>
+      </div>
+      <div>
+        <button class="primary" data-id="${p.id}" data-act="join">Concorrer</button>
+        <button data-id="${p.id}" data-act="draw">Sortear agora</button>
+      </div>`;
+    list.appendChild(html);
+  });
+
+  list.querySelectorAll('button').forEach(btn => {
+    const id = btn.dataset.id;
+    const act = btn.dataset.act;
+    btn.onclick = () => act === 'join' ? joinParty(id) : drawParty(id);
+  });
+
+  const citySlug = slugifyBR(selectedCity);
+  const ufSlug = String(selectedState || '').toLowerCase();
+  const symplaUrl = `https://www.sympla.com.br/eventos/${citySlug}-${ufSlug}/show-musica-festa/em-alta?ordem=month_trending_score`;
+
+  marketList.innerHTML = `
+    <div class="muted" style="margin-bottom:8px">Mostrando página da Sympla da cidade dentro do FestaGratis.</div>
+    <iframe
+      src="${symplaUrl}"
+      title="Sympla ${selectedCity}"
+      style="width:100%;height:620px;border:1px solid #2c2c2c;border-radius:10px;background:#000"
+      loading="lazy"
+      referrerpolicy="no-referrer"
+    ></iframe>
+    <div class="muted" style="margin-top:8px">Se o iframe for bloqueado pela Sympla, use o botão abaixo:</div>
+    <a href="${symplaUrl}" target="_blank" rel="noopener noreferrer" class="login-link" style="display:inline-block;margin-top:6px">Abrir Sympla ${selectedCity}</a>
+  `;
+}
+
+function joinParty(id){
+  if (!currentUser) {
+    alert('Faça login para concorrer à cortesia.');
+    document.getElementById('authPanel').classList.remove('hidden');
+    return;
+  }
+  const suggested = currentUser.name || '';
+  const name = prompt('Seu nome para concorrer:', suggested);
+  if (!name) return;
+  const db = getDb();
+  const p = db.find(x => x.id === id);
+  if (!p) return;
+  p.applicants = p.applicants || [];
+  if (p.applicants.includes(name.trim())) { alert('Você já está concorrendo nessa festa.'); return; }
+  p.applicants.push(name.trim());
+  setDb(db);
+  alert('Você entrou no sorteio!');
+  renderParties();
+}
+
+function drawParty(id){
+  const db = getDb();
+  const p = db.find(x => x.id === id);
+  if (!p) return;
+  const apps = p.applicants || [];
+  if (!apps.length) { alert('Ainda não há concorrentes.'); return; }
+  const shuffled = [...apps].sort(() => Math.random() - 0.5);
+  const winners = shuffled.slice(0, Number(p.courtesyQty || 0));
+  alert(`Resultado do sorteio - ${p.name}\n\nVencedores:\n- ${winners.join('\n- ') || 'Nenhum'}`);
+}
+
+function fileToDataURL(file){
+  return new Promise((resolve,reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(String(fr.result || ''));
+    fr.onerror = reject;
+    fr.readAsDataURL(file);
+  });
+}
+
+document.getElementById('openCreate').onclick = () => { document.getElementById('fCity').value = selectedCity || ''; show('viewCreate'); };
+
+document.getElementById('saveParty').onclick = async () => {
+  const name = document.getElementById('fName').value.trim();
+  const local = document.getElementById('fLocal').value.trim();
+  const date = document.getElementById('fDate').value;
+  const time = document.getElementById('fTime').value;
+  const qty = Number(document.getElementById('fQty').value || 0);
+  const city = document.getElementById('fCity').value.trim();
+  const desc = document.getElementById('fDesc').value.trim();
+  const file = document.getElementById('fPoster').files[0];
+  const st = document.getElementById('createStatus');
+
+  if (!selectedState) { st.textContent = 'Escolha um estado antes.'; return; }
+  if (!name || !local || !date || !time || !city || qty < 1) { st.textContent = 'Preencha nome, local, data, hora, cidade e quantidade de cortesias.'; return; }
+
+  let poster = '';
+  if (file) poster = await fileToDataURL(file);
+
+  const db = getDb();
+  db.push({ id: uid(), state: selectedState, city, name, local, date, time, courtesyQty: qty, desc, poster, applicants: [] });
+  setDb(db);
+
+  st.textContent = 'Festa cadastrada com sucesso.';
+  selectedCity = city;
+  renderParties();
+  setTimeout(() => show('viewParties'), 400);
+};
+
+document.getElementById('backBtn').onclick = () => {
+  if (!document.getElementById('viewCreate').classList.contains('hidden')) { if (selectedCity) { show('viewParties'); return; } show('viewCities'); return; }
+  if (!document.getElementById('viewParties').classList.contains('hidden')) { show('viewCities'); return; }
+  if (!document.getElementById('viewCities').classList.contains('hidden')) { show('viewStates'); return; }
+};
+
+document.getElementById('loginLink').onclick = (e) => {
+  e.preventDefault();
+  const panel = document.getElementById('authPanel');
+  panel.classList.toggle('hidden');
+};
+
+seedData();
+renderBrazilMap();
+initGoogleLogin();
+updateAuthUI();
+show('viewStates');
+</script>
+</div>
+</body>
+</html>
